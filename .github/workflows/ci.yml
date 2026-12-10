@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [development]
+  pull_request:
+  workflow_dispatch:
+  # Weekly run so config drift (e.g. in the non-blocking pre-commit job) stays visible.
+  schedule:
+    - cron: "17 3 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: lint + test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The versions the project claims to support (requires-python >=3.10).
+        # Add 3.13 once it has been verified, see lifs-tools/pymzTab-m#25.
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Sync dependencies from the committed lockfile
+        run: uv sync --frozen
+      - name: Ruff check
+        run: uv run --frozen ruff check .
+      - name: Ruff format check
+        run: uv run --frozen ruff format --check .
+      # "-m 'not network'" keeps the default gate offline: no test may hit a live
+      # service unless it is marked with @pytest.mark.network (see lifs-tools/pymzTab-m#28).
+      - name: Pytest
+        run: uv run --frozen pytest -m "not network" --junitxml=reports/pytest.xml
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pytest-report-${{ matrix.python-version }}
+          path: reports/pytest.xml
+
+  pre-commit:
+    name: pre-commit (advisory)
+    runs-on: ubuntu-latest
+    # Non-blocking: surfaces hook/config drift without gating the main CI check.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Sync dependencies from the committed lockfile
+        run: uv sync --frozen
+      - name: Run pre-commit on all files
+        run: uv run --frozen pre-commit run --all-files --show-diff-on-failure

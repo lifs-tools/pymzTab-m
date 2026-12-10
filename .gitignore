@@ -61,6 +61,8 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 cover/
+# JUnit reports written by CI (pytest --junitxml)
+reports/
 
 # Translations
 *.mo

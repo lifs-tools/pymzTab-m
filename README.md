@@ -1,5 +1,7 @@
 # mzTab-M Python Implementation
 
+[![CI](https://github.com/lifs-tools/pymzTab-m/actions/workflows/ci.yml/badge.svg?branch=development)](https://github.com/lifs-tools/pymzTab-m/actions/workflows/ci.yml?query=branch%3Adevelopment)
+
 ## Requirements
 
 Python 3.12 and 3.12+
